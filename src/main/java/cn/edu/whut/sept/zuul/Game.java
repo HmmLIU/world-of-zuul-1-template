@@ -1,6 +1,7 @@
 package cn.edu.whut.sept.zuul;
 
 import java.io.PrintStream;
+import java.util.List;
 import java.util.Objects;
 import java.util.Scanner;
 
@@ -22,10 +23,13 @@ import java.util.Scanner;
  */
 public class Game
 {
+    private static final String PLAYER_NAME = "Explorer";
+    private static final int INITIAL_CARRYING_CAPACITY = 8;
+
     private final Parser parser;
     private final PrintStream out;
     private final CommandDispatcher dispatcher;
-    private Room currentRoom;
+    private final Player player;
 
     /**
      * 使用标准输入输出创建游戏，并初始化地图和解析器。
@@ -45,8 +49,9 @@ public class Game
     public Game(Scanner input, PrintStream out)
     {
         this.out = Objects.requireNonNull(out, "out");
-        createRooms();
+        Room startingRoom = createRooms();
         parser = new Parser(Objects.requireNonNull(input, "input"), out);
+        player = new Player(PLAYER_NAME, startingRoom, INITIAL_CARRYING_CAPACITY);
         dispatcher = new CommandDispatcher();
         registerCommandHandlers();
     }
@@ -58,14 +63,19 @@ public class Game
     {
         dispatcher.register(CommandWord.GO, this::goRoom);
         dispatcher.register(CommandWord.LOOK, this::look);
+        dispatcher.register(CommandWord.TAKE, this::take);
+        dispatcher.register(CommandWord.DROP, this::drop);
+        dispatcher.register(CommandWord.ITEMS, this::showItems);
         dispatcher.register(CommandWord.HELP, this::printHelp);
         dispatcher.register(CommandWord.QUIT, this::quit);
     }
 
     /**
-     * 创建所有房间对象并连接其出口，最后把玩家放到起点。
+     * 创建所有房间对象、连接出口并放置物品。
+     *
+     * @return 玩家应当开始的房间 {@code outside}
      */
-    private void createRooms()
+    private Room createRooms()
     {
         Room outside, theater, pub, lab, office;
 
@@ -98,7 +108,7 @@ public class Game
         office.addItem(new Item("ledger", "a heavy leather ledger", 7));
         office.addItem(new Item("stamp", "a brass office stamp", 1));
 
-        currentRoom = outside;  // start game outside
+        return outside;
     }
 
     /**
@@ -126,7 +136,7 @@ public class Game
         out.println("World of Zuul is a new, incredibly boring adventure game.");
         out.println("Type 'help' if you need help.");
         out.println();
-        out.println(currentRoom.getLongDescription());
+        out.println(player.getCurrentRoom().getLongDescription());
     }
 
     /**
@@ -168,7 +178,7 @@ public class Game
      */
     private boolean look(Command command)
     {
-        out.println(currentRoom.getLongDescription());
+        out.println(player.getCurrentRoom().getLongDescription());
         return false;
     }
 
@@ -189,16 +199,134 @@ public class Game
         }
 
         String direction = command.getSecondWord();
-        Room nextRoom = currentRoom.getExit(direction);
+        Room nextRoom = player.getCurrentRoom().getExit(direction);
 
         if (nextRoom == null) {
             out.println("There is no door!");
         }
         else {
-            currentRoom = nextRoom;
-            out.println(currentRoom.getLongDescription());
+            player.moveTo(nextRoom);
+            out.println(player.getCurrentRoom().getLongDescription());
         }
         return false;
+    }
+
+    /**
+     * 执行 take 指令：从当前房间拾取一件物品并放入背包。
+     *
+     * <p>物品不存在、缺少物品名称或超过负重上限时只输出提示，不改变房间和背包。
+     * 只有成功放入背包后，物品才从房间地面移除。</p>
+     *
+     * @param command 包含物品名称的 take 命令
+     * @return 始终返回 {@code false}，游戏继续运行
+     */
+    private boolean take(Command command)
+    {
+        if (!command.hasSecondWord()) {
+            out.println("Take what?");
+            return false;
+        }
+        String itemName = command.getSecondWord();
+        Room room = player.getCurrentRoom();
+        Item item = room.findItem(itemName);
+        if (item == null) {
+            out.println("There is no " + itemName + " here.");
+            return false;
+        }
+        if (!player.addItem(item)) {
+            out.println("You cannot carry the " + itemName + ": it is too heavy.");
+            out.println("You are carrying " + player.getTotalWeight()
+                    + " kg of a possible " + player.getCarryingCapacity() + " kg.");
+            return false;
+        }
+        room.removeItem(itemName);
+        out.println("You take the " + itemName + " (" + item.getWeight() + " kg).");
+        out.println("Carried weight: " + player.getTotalWeight() + "/"
+                + player.getCarryingCapacity() + " kg.");
+        return false;
+    }
+
+    /**
+     * 执行 drop 指令：把指定物品从背包放回当前房间；参数为 {@code all} 时放下全部物品。
+     *
+     * @param command 包含物品名称或 {@code all} 的 drop 命令
+     * @return 始终返回 {@code false}，游戏继续运行
+     */
+    private boolean drop(Command command)
+    {
+        if (!command.hasSecondWord()) {
+            out.println("Drop what?");
+            return false;
+        }
+        String itemName = command.getSecondWord();
+        if ("all".equals(itemName)) {
+            return dropAll();
+        }
+        Item item = player.removeItem(itemName);
+        if (item == null) {
+            out.println("You are not carrying the " + itemName + ".");
+            return false;
+        }
+        player.getCurrentRoom().addItem(item);
+        out.println("You drop the " + itemName + " (" + item.getWeight() + " kg).");
+        return false;
+    }
+
+    /**
+     * 把背包中的所有物品放回当前房间并报告放下的总重量。
+     *
+     * @return 始终返回 {@code false}，游戏继续运行
+     */
+    private boolean dropAll()
+    {
+        List<Item> carried = player.getInventory();
+        if (carried.isEmpty()) {
+            out.println("You are not carrying anything.");
+            return false;
+        }
+        int totalWeight = player.getTotalWeight();
+        for (Item item : carried) {
+            player.removeItem(item.getName());
+            player.getCurrentRoom().addItem(item);
+        }
+        out.println("You drop all your items (" + totalWeight + " kg).");
+        return false;
+    }
+
+    /**
+     * 执行 items 指令：详细列出当前房间的物品及总重量，以及玩家随身物品、总重量和负重上限。
+     *
+     * @param command 已识别的 items 命令，附加参数会被忽略
+     * @return 始终返回 {@code false}，游戏继续运行
+     */
+    private boolean showItems(Command command)
+    {
+        Room room = player.getCurrentRoom();
+        out.println("Items in this room:");
+        printItemLines(room.getItems());
+        out.println("Room items total weight: " + room.getTotalItemWeight() + " kg");
+        out.println();
+        out.println("Items you are carrying:");
+        printItemLines(player.getInventory());
+        out.println("Carried weight: " + player.getTotalWeight()
+                + " kg (capacity: " + player.getCarryingCapacity() + " kg)");
+        return false;
+    }
+
+    /**
+     * 按详细格式输出一个物品列表；列表为空时输出 {@code none}。
+     *
+     * @param items 要输出的物品列表
+     */
+    private void printItemLines(List<Item> items)
+    {
+        if (items.isEmpty()) {
+            out.println("  none");
+            return;
+        }
+        for (Item item : items) {
+            out.println("  " + item.getDisplayText());
+        }
     }
 
     /**

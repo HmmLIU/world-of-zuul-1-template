@@ -14,6 +14,15 @@ public enum CommandWord
     /** 查看当前房间及其中的物品。 */
     LOOK("look", "look - describe the current room and list its items"),
 
+    /** 拾取当前房间中的一件物品。 */
+    TAKE("take", "take ITEM - pick up an item from the current room"),
+
+    /** 放下背包中的一件物品或全部物品。 */
+    DROP("drop", "drop ITEM / drop all - put down a carried item or everything"),
+
+    /** 查看房间和背包中的物品及重量。 */
+    ITEMS("items", "items - list room items and carried items with total weights"),
+
     /** 显示帮助信息。 */
     HELP("help", "help - show this help text"),
 
