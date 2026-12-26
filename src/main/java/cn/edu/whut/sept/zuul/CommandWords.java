@@ -1,48 +1,71 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
- * 管理游戏中合法的命令词。
+ * 管理游戏命令词表，负责“输入字符串 → {@link CommandWord}”的查找以及帮助文本的生成。
  *
- * <p>解析器通过本类判断单词是否为命令词，帮助命令通过本类输出完整的合法命令列表。</p>
+ * <p>命令词表完全由 {@link CommandWord} 枚举生成，是命令关键字和帮助文本的唯一数据源。
+ * 本类只负责生成文本，不直接打印，因此帮助信息可以输出到任意 {@link java.io.PrintStream}，
+ * 也便于在测试中直接断言。</p>
  */
 public class CommandWords
 {
-    /** 所有合法命令词，顺序决定帮助信息中的显示顺序。 */
-    private static final String[] validCommands = {
-            "go", "quit", "help"
-    };
+    private final Map<String, CommandWord> validCommands;
 
     /**
-     * 创建命令词管理器。
+     * 根据 {@link CommandWord} 枚举构建只读命令词表，并保持枚举的声明顺序。
      */
     public CommandWords()
     {
-        // nothing to do at the moment...
+        Map<String, CommandWord> lookup = new LinkedHashMap<>();
+        for (CommandWord command : CommandWord.values()) {
+            if (!command.isUnknown()) {
+                lookup.put(command.getWord(), command);
+            }
+        }
+        validCommands = Collections.unmodifiableMap(lookup);
+    }
+
+    /**
+     * 查找控制台单词对应的命令词。
+     *
+     * @param word 用户输入的首个单词，允许为 {@code null}
+     * @return 匹配的命令词；无法匹配时返回 {@link CommandWord#UNKNOWN}
+     */
+    public CommandWord getCommandWord(String word)
+    {
+        CommandWord command = validCommands.get(word);
+        return command == null ? CommandWord.UNKNOWN : command;
     }
 
     /**
      * 判断给定字符串是否为合法命令词。
      *
-     * @param aString 待检查的单词，允许为 {@code null}
-     * @return 与某个合法命令词完全相同时返回 {@code true}
+     * @param word 待检查的单词，允许为 {@code null}
+     * @return 属于合法命令词时返回 {@code true}
      */
-    public boolean isCommand(String aString)
+    public boolean isCommand(String word)
     {
-        for(int i = 0; i < validCommands.length; i++) {
-            if(validCommands[i].equals(aString))
-                return true;
-        }
-        return false;
+        return !getCommandWord(word).isUnknown();
     }
 
     /**
-     * 将全部合法命令词输出到标准输出，以空格分隔。
+     * 生成全部命令的帮助文本，每行一条，由枚举中的声明顺序决定显示顺序。
+     *
+     * @return 所有可执行命令的用法说明；不含 {@link CommandWord#UNKNOWN}
      */
-    public void showAll()
+    public String getCommandList()
     {
-        for(String command: validCommands) {
-            System.out.print(command + "  ");
+        StringBuilder list = new StringBuilder();
+        for (CommandWord command : validCommands.values()) {
+            if (list.length() > 0) {
+                list.append(System.lineSeparator());
+            }
+            list.append(command.getHelpText());
         }
-        System.out.println();
+        return list.toString();
     }
 }

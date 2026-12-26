@@ -63,19 +63,17 @@ public class Parser
             }
         }
 
-        if (commands.isCommand(word1)) {
-            return new Command(word1, word2);
-        }
-        else {
-            return new Command(null, word2);
-        }
+        CommandWord commandWord = commands.getCommandWord(word1);
+        return new Command(commandWord, word2);
     }
 
     /**
-     * 输出当前支持的全部命令词。
+     * 返回当前支持的全部命令的用法说明，供帮助命令或其他展示层使用。
+     *
+     * @return 每行一条命令说明的帮助文本
      */
-    public void showCommands()
+    public String getCommandList()
     {
-        commands.showAll();
+        return commands.getCommandList();
     }
 }

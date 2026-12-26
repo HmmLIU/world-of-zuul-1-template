@@ -14,13 +14,17 @@ import java.util.Scanner;
  * <p>控制台输入和输出通过构造器注入，默认构造器使用标准输入输出；测试可以传入脚本化的
  * 输入和捕获的输出，从而在不修改全局标准流的情况下验证游戏行为。</p>
  *
+ * <p>命令分派使用 {@link CommandDispatcher}：每个命令词在构造阶段注册一个处理方法，
+ * {@link #processCommand(Command)} 只负责识别未知命令并转交分派器，新增命令无需修改该分派逻辑。</p>
+ *
  * @author Michael Kölling and David J. Barnes
- * @version 1.0
+ * @version 2.0
  */
 public class Game
 {
     private final Parser parser;
     private final PrintStream out;
+    private final CommandDispatcher dispatcher;
     private Room currentRoom;
 
     /**
@@ -43,6 +47,18 @@ public class Game
         this.out = Objects.requireNonNull(out, "out");
         createRooms();
         parser = new Parser(Objects.requireNonNull(input, "input"), out);
+        dispatcher = new CommandDispatcher();
+        registerCommandHandlers();
+    }
+
+    /**
+     * 为每个可执行命令注册处理方法，建立命令词与游戏行为的绑定。
+     */
+    private void registerCommandHandlers()
+    {
+        dispatcher.register(CommandWord.GO, this::goRoom);
+        dispatcher.register(CommandWord.HELP, this::printHelp);
+        dispatcher.register(CommandWord.QUIT, this::quit);
     }
 
     /**
@@ -112,36 +128,27 @@ public class Game
      */
     private boolean processCommand(Command command)
     {
-        boolean wantToQuit = false;
-
         if (command.isUnknown()) {
             out.println("I don't know what you mean...");
             return false;
         }
-
-        String commandWord = command.getCommandWord();
-        if (commandWord.equals("help")) {
-            printHelp();
-        }
-        else if (commandWord.equals("go")) {
-            goRoom(command);
-        }
-        else if (commandWord.equals("quit")) {
-            wantToQuit = quit(command);
-        }
-        return wantToQuit;
+        return dispatcher.dispatch(command);
     }
 
     /**
      * 执行 help 指令，输出欢迎性的说明和当前支持的全部命令。
+     *
+     * @param command 已识别的 help 命令，附加参数会被忽略
+     * @return 始终返回 {@code false}，游戏继续运行
      */
-    private void printHelp()
+    private boolean printHelp(Command command)
     {
         out.println("You are lost. You are alone. You wander");
         out.println("around at the university.");
         out.println();
         out.println("Your command words are:");
-        parser.showCommands();
+        out.println(parser.getCommandList());
+        return false;
     }
 
     /**
@@ -151,12 +158,13 @@ public class Game
      * 移动成功时输出新房间的长描述。</p>
      *
      * @param command 包含方向和可能多余参数的 go 命令
+     * @return 始终返回 {@code false}，移动不会直接结束游戏
      */
-    private void goRoom(Command command)
+    private boolean goRoom(Command command)
     {
         if (!command.hasSecondWord()) {
             out.println("Go where?");
-            return;
+            return false;
         }
 
         String direction = command.getSecondWord();
@@ -169,6 +177,7 @@ public class Game
             currentRoom = nextRoom;
             out.println(currentRoom.getLongDescription());
         }
+        return false;
     }
 
     /**
