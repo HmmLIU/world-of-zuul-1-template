@@ -28,4 +28,19 @@ class GameIoTest
         assertTrue(text.contains("in a lecture theater"));
         assertTrue(text.contains("Thank you for playing.  Good bye."));
     }
+
+    @Test
+    void gameEndsGracefullyWhenScriptedInputRunsOut()
+    {
+        Scanner input = new Scanner("go east\n");
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        PrintStream output = new PrintStream(captured, true, StandardCharsets.UTF_8);
+
+        new Game(input, output, new FixedRandom(0)).play();
+        output.flush();
+
+        String text = captured.toString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("in a lecture theater"));
+        assertTrue(text.contains("Thank you for playing.  Good bye."));
+    }
 }

@@ -42,7 +42,7 @@ public class Parser
     /**
      * 输出输入提示，读取一行用户输入并解析为命令。
      *
-     * @return 解析得到的命令；首词不在合法命令表中时返回未知命令
+     * @return 解析得到的命令；首词不在合法命令表中时返回未知命令，输入已耗尽时返回 {@code quit} 命令
      */
     public Command getCommand()
     {
@@ -53,6 +53,10 @@ public class Parser
         out.print("> ");
         out.flush();
 
+        if (!reader.hasNextLine()) {
+            // 非交互输入提前结束时主动结束主循环，避免抛出 NoSuchElementException 或反复读到空输入。
+            return new Command(CommandWord.QUIT, null);
+        }
         inputLine = reader.nextLine();
 
         Scanner tokenizer = new Scanner(inputLine);

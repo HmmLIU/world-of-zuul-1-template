@@ -88,6 +88,18 @@ class ParserTest
         assertTrue(help.contains(CommandWord.QUIT.getHelpText()));
     }
 
+    @Test
+    void endOfInputProducesQuitSoTheGameCanTerminateGracefully()
+    {
+        Parser parser = parserFor("");
+
+        Command command = parser.getCommand();
+
+        assertSame(CommandWord.QUIT, command.getCommandWord());
+        assertFalse(command.hasSecondWord());
+        assertFalse(command.isUnknown());
+    }
+
     private Parser parserFor(String input)
     {
         return new Parser(new Scanner(input), output);
