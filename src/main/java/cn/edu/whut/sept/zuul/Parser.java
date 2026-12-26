@@ -1,25 +1,42 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.PrintStream;
+import java.util.Objects;
 import java.util.Scanner;
 
 /**
- * 从控制台读取用户输入，并将其解析为 {@link Command} 对象。
+ * 从指定输入源读取用户输入，并将其解析为 {@link Command} 对象。
  *
  * <p>解析器每次读取一行输入，只保留前两个以空白分隔的单词：第一个单词作为命令词，
- * 第二个单词作为可选参数，其后的内容被忽略。</p>
+ * 第二个单词作为可选参数，其后的内容被忽略。输入源和输入提示的输出目标均由构造器注入，
+ * 生产环境使用标准输入输出，测试可以传入内存中的字符串输入和字节流输出。</p>
  */
 public class Parser
 {
-    private CommandWords commands;
-    private Scanner reader;
+    private final CommandWords commands;
+    private final Scanner reader;
+    private final PrintStream out;
 
     /**
-     * 创建解析器，使用标准输入和默认的命令词管理器。
+     * 创建使用标准输入 {@code System.in} 和标准输出 {@code System.out} 的解析器。
      */
     public Parser()
     {
-        commands = new CommandWords();
-        reader = new Scanner(System.in);
+        this(new Scanner(System.in), System.out);
+    }
+
+    /**
+     * 使用指定的输入源和输出目标创建解析器。
+     *
+     * @param reader 读取用户输入行的扫描器
+     * @param out 输出输入提示的目标流
+     * @throws NullPointerException 当 {@code reader} 或 {@code out} 为 {@code null} 时抛出
+     */
+    public Parser(Scanner reader, PrintStream out)
+    {
+        this.commands = new CommandWords();
+        this.reader = Objects.requireNonNull(reader, "reader");
+        this.out = Objects.requireNonNull(out, "out");
     }
 
     /**
@@ -33,19 +50,20 @@ public class Parser
         String word1 = null;
         String word2 = null;
 
-        System.out.print("> ");
+        out.print("> ");
+        out.flush();
 
         inputLine = reader.nextLine();
 
         Scanner tokenizer = new Scanner(inputLine);
-        if(tokenizer.hasNext()) {
-            word1 = tokenizer.next();   
-            if(tokenizer.hasNext()) {
+        if (tokenizer.hasNext()) {
+            word1 = tokenizer.next();
+            if (tokenizer.hasNext()) {
                 word2 = tokenizer.next();
             }
         }
 
-        if(commands.isCommand(word1)) {
+        if (commands.isCommand(word1)) {
             return new Command(word1, word2);
         }
         else {
