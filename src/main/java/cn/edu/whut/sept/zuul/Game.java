@@ -1,7 +1,9 @@
 package cn.edu.whut.sept.zuul;
 
 import java.io.PrintStream;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
@@ -34,6 +36,7 @@ public class Game
     private final Player player;
     private final Random random;
     private final List<Room> rooms;
+    private final Deque<Room> roomHistory;
 
     /**
      * 使用标准输入输出创建游戏，并初始化地图和解析器。
@@ -71,6 +74,7 @@ public class Game
         this.out = Objects.requireNonNull(out, "out");
         this.random = Objects.requireNonNull(random, "random");
         this.rooms = new ArrayList<>();
+        this.roomHistory = new ArrayDeque<>();
         Room startingRoom = createRooms();
         parser = new Parser(Objects.requireNonNull(input, "input"), out);
         player = new Player(PLAYER_NAME, startingRoom, INITIAL_CARRYING_CAPACITY);
@@ -89,6 +93,7 @@ public class Game
         dispatcher.register(CommandWord.DROP, this::drop);
         dispatcher.register(CommandWord.ITEMS, this::showItems);
         dispatcher.register(CommandWord.EAT, this::eat);
+        dispatcher.register(CommandWord.BACK, this::goBack);
         dispatcher.register(CommandWord.HELP, this::printHelp);
         dispatcher.register(CommandWord.QUIT, this::quit);
     }
@@ -236,9 +241,35 @@ public class Game
             out.println("There is no door!");
         }
         else {
+            roomHistory.push(player.getCurrentRoom());
             player.moveTo(nextRoom);
             out.println(player.getCurrentRoom().getLongDescription());
         }
+        return false;
+    }
+
+    /**
+     * 执行 back 指令：沿移动历史返回上一个房间。
+     *
+     * <p>只有成功的移动才会把出发房间压入历史栈；返回操作弹出栈顶房间，不会把当前房间再次压栈，
+     * 因此连续执行 back 可以逐层回到起点。已经位于起点且历史为空时只输出提示。</p>
+     *
+     * @param command 不带参数的 back 命令
+     * @return 始终返回 {@code false}，游戏继续运行
+     */
+    private boolean goBack(Command command)
+    {
+        if (command.hasSecondWord()) {
+            out.println("Back where?");
+            return false;
+        }
+        if (roomHistory.isEmpty()) {
+            out.println("You are at the starting point. There is no way back.");
+            return false;
+        }
+        Room previousRoom = roomHistory.pop();
+        player.moveTo(previousRoom);
+        out.println(player.getCurrentRoom().getLongDescription());
         return false;
     }
 

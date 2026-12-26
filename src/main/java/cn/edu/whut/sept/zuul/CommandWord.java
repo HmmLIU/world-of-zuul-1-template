@@ -26,6 +26,9 @@ public enum CommandWord
     /** 吃掉魔法饼干以增加负重上限。 */
     EAT("eat", "eat cookie - eat a magic cookie to increase carrying capacity"),
 
+    /** 返回上一个到过的房间。 */
+    BACK("back", "back - return to the previous room"),
+
     /** 显示帮助信息。 */
     HELP("help", "help - show this help text"),
 
