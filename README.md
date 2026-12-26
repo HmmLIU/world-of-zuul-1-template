@@ -61,3 +61,72 @@
 1. 以UML图表示的样例工程软件结构；
 2. 在所有源代码文件中完成源代码标注和扩充，并通过git提交到代码库；；
 3. 每位同学在项目根目录下创建一个名称为REPORT.md的文件（与README.md文件同级），以markdown语法格式编写本实训任务的报告，主要包含样例工程的代码结构分析（可以用UML类图及文字进行说明），以及自己改进的功能实现说明；
+
+---
+
+## 项目实现与运行说明
+
+本仓库为 `HmmLIU` 的个人 Fork，所有开发、测试与提交均在本仓库完成。详细的结构分析、设计说明、
+测试结果和过程记录见 [REPORT.md](REPORT.md)。
+
+### 环境
+
+- JDK 17 或更高版本
+- Maven 3.9 或更高版本
+
+### 构建、测试与运行
+
+```bash
+mvn clean test
+mvn verify
+
+# 运行游戏（先编译，再启动主类）
+mvn -q compile
+java -cp target/classes cn.edu.whut.sept.zuul.Main
+```
+
+Windows 下同样可以使用以上命令。测试基于 JUnit 5，共 13 个测试类、77 个测试用例；GitHub Actions
+工作流 `.github/workflows/maven-tests.yml` 在推送到 `master` 或提交 PR 时自动执行 `mvn verify`。
+
+### 项目结构
+
+```text
+pom.xml                                    Maven 配置（Java 17、JUnit 5）
+REPORT.md                                  课程实践报告
+src/main/java/cn/edu/whut/sept/zuul/       主代码
+  Main.java                                命令行入口
+  Game.java                                流程协调、地图、命令处理器注册
+  Parser.java / Command.java               输入解析与命令对象
+  CommandWord.java / CommandWords.java     强类型命令词与帮助文本
+  CommandHandler.java / CommandDispatcher.java  命令处理策略与分派器
+  Room.java / Item.java                    房间、物品
+  Player.java / MagicCookie.java           玩家、背包、负重与魔法饼干
+src/test/java/cn/edu/whut/sept/zuul/       13 个测试类及 FixedRandom 测试替身
+```
+
+### 已实现功能
+
+| 命令 | 说明 |
+|---|---|
+| `go DIRECTION` | 沿出口移动，显示目标房间的出口和物品 |
+| `look` | 查看当前房间描述、出口及地面上的全部物品（含描述和重量） |
+| `take ITEM` | 尝试拾取房间物品；检查负重上限，超重时提示且物品留在原处 |
+| `drop ITEM` / `drop all` | 放下背包中的指定物品或全部物品 |
+| `items` | 列出房间物品及总重量、背包物品及总重量与负重上限 |
+| `eat cookie` | 吃掉携带的魔法饼干，永久增加 5 kg 负重上限 |
+| `back` | 沿移动历史逐层返回上一个房间；起点无历史时给出提示 |
+| `help` | 显示由命令枚举自动生成的全部命令及用法 |
+| `quit` | 结束游戏 |
+
+游戏初始负重上限为 8 kg。每个会话会在一间非起点房间随机放置一块 `cookie`（重量 1 kg，吃掉后
+负重上限增加 5 kg）；房间中还分布有 `map`、`script`、`mug`、`cable`、`monitor`、`ledger`、
+`stamp` 等具有名称、描述和重量的物品。
+
+### 设计改进概览
+
+- 基线特征测试先固定原有玩法；随后以枚举 + `CommandHandler` + `CommandDispatcher` 替换
+  `Game.processCommand()` 中的字符串 `if/else` 分派，帮助列表由枚举自动生成。
+- 通过构造器注入 `Scanner`、`PrintStream`（以及 `Game` 的 `Random`），使核心逻辑可脚本化测试。
+- 新增 `Player` 保存当前位置、背包和负重上限；`Room` 管理出口和任意数量物品；`Item` 与
+  `MagicCookie` 表达物品及其特殊能力。
+- 全部主代码配有中文 Javadoc；`.editorconfig` 统一编码、换行和缩进；每个阶段独立提交并推送。
