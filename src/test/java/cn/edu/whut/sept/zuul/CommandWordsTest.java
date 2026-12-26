@@ -41,7 +41,13 @@ class CommandWordsTest
     {
         String help = words.getCommandList();
 
-        assertEquals(3, help.lines().count());
+        long executableCommands = 0;
+        for (CommandWord command : CommandWord.values()) {
+            if (!command.isUnknown()) {
+                executableCommands++;
+            }
+        }
+        assertEquals(executableCommands, help.lines().count());
         int previous = -1;
         for (CommandWord command : CommandWord.values()) {
             if (!command.isUnknown()) {

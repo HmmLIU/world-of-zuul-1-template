@@ -57,6 +57,7 @@ public class Game
     private void registerCommandHandlers()
     {
         dispatcher.register(CommandWord.GO, this::goRoom);
+        dispatcher.register(CommandWord.LOOK, this::look);
         dispatcher.register(CommandWord.HELP, this::printHelp);
         dispatcher.register(CommandWord.QUIT, this::quit);
     }
@@ -88,6 +89,14 @@ public class Game
         lab.setExit("east", office);
 
         office.setExit("west", lab);
+
+        outside.addItem(new Item("map", "a folded campus map", 1));
+        theater.addItem(new Item("script", "a dog-eared rehearsal script", 2));
+        pub.addItem(new Item("mug", "a chipped ceramic mug", 3));
+        lab.addItem(new Item("cable", "a coiled network cable", 2));
+        lab.addItem(new Item("monitor", "a bulky CRT monitor", 6));
+        office.addItem(new Item("ledger", "a heavy leather ledger", 7));
+        office.addItem(new Item("stamp", "a brass office stamp", 1));
 
         currentRoom = outside;  // start game outside
     }
@@ -148,6 +157,18 @@ public class Game
         out.println();
         out.println("Your command words are:");
         out.println(parser.getCommandList());
+        return false;
+    }
+
+    /**
+     * 执行 look 指令，输出当前房间的位置、出口和地面物品的完整描述。
+     *
+     * @param command 已识别的 look 命令，附加参数会被忽略
+     * @return 始终返回 {@code false}，游戏继续运行
+     */
+    private boolean look(Command command)
+    {
+        out.println(currentRoom.getLongDescription());
         return false;
     }
 

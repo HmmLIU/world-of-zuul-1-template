@@ -11,6 +11,9 @@ public enum CommandWord
     /** 沿出口移动到相邻房间。 */
     GO("go", "go DIRECTION - move through an exit to an adjacent room"),
 
+    /** 查看当前房间及其中的物品。 */
+    LOOK("look", "look - describe the current room and list its items"),
+
     /** 显示帮助信息。 */
     HELP("help", "help - show this help text"),
 
