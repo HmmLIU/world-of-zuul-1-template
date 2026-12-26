@@ -23,6 +23,9 @@ public enum CommandWord
     /** 查看房间和背包中的物品及重量。 */
     ITEMS("items", "items - list room items and carried items with total weights"),
 
+    /** 吃掉魔法饼干以增加负重上限。 */
+    EAT("eat", "eat cookie - eat a magic cookie to increase carrying capacity"),
+
     /** 显示帮助信息。 */
     HELP("help", "help - show this help text"),
 

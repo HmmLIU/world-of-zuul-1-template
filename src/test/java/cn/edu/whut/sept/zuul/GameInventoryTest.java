@@ -113,7 +113,7 @@ class GameInventoryTest
         Scanner input = new Scanner(script);
         ByteArrayOutputStream captured = new ByteArrayOutputStream();
         PrintStream output = new PrintStream(captured, true, StandardCharsets.UTF_8);
-        new Game(input, output).play();
+        new Game(input, output, new FixedRandom(0)).play();
         output.flush();
         return captured.toString(StandardCharsets.UTF_8);
     }

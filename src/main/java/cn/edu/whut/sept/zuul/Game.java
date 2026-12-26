@@ -1,8 +1,10 @@
 package cn.edu.whut.sept.zuul;
 
 import java.io.PrintStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Random;
 import java.util.Scanner;
 
 /**
@@ -30,13 +32,15 @@ public class Game
     private final PrintStream out;
     private final CommandDispatcher dispatcher;
     private final Player player;
+    private final Random random;
+    private final List<Room> rooms;
 
     /**
      * 使用标准输入输出创建游戏，并初始化地图和解析器。
      */
     public Game()
     {
-        this(new Scanner(System.in), System.out);
+        this(new Scanner(System.in), System.out, new Random());
     }
 
     /**
@@ -48,7 +52,25 @@ public class Game
      */
     public Game(Scanner input, PrintStream out)
     {
+        this(input, out, new Random());
+    }
+
+    /**
+     * 使用指定的输入源、输出目标和随机源创建游戏。
+     *
+     * <p>随机源用于决定魔法饼干放在哪一个非起点房间；测试可注入确定性的随机源，
+     * 使饼干位置和依赖它的断言可以重复。</p>
+     *
+     * @param input 提供用户命令行的扫描器
+     * @param out 接收游戏输出的目标流
+     * @param random 用于随机摆放魔法饼干的随机源
+     * @throws NullPointerException 当任一参数为 {@code null} 时抛出
+     */
+    public Game(Scanner input, PrintStream out, Random random)
+    {
         this.out = Objects.requireNonNull(out, "out");
+        this.random = Objects.requireNonNull(random, "random");
+        this.rooms = new ArrayList<>();
         Room startingRoom = createRooms();
         parser = new Parser(Objects.requireNonNull(input, "input"), out);
         player = new Player(PLAYER_NAME, startingRoom, INITIAL_CARRYING_CAPACITY);
@@ -66,6 +88,7 @@ public class Game
         dispatcher.register(CommandWord.TAKE, this::take);
         dispatcher.register(CommandWord.DROP, this::drop);
         dispatcher.register(CommandWord.ITEMS, this::showItems);
+        dispatcher.register(CommandWord.EAT, this::eat);
         dispatcher.register(CommandWord.HELP, this::printHelp);
         dispatcher.register(CommandWord.QUIT, this::quit);
     }
@@ -85,6 +108,11 @@ public class Game
         pub = new Room("in the campus pub");
         lab = new Room("in a computing lab");
         office = new Room("in the computing admin office");
+        rooms.add(outside);
+        rooms.add(theater);
+        rooms.add(pub);
+        rooms.add(lab);
+        rooms.add(office);
 
         // initialise room exits
         outside.setExit("east", theater);
@@ -107,6 +135,9 @@ public class Game
         lab.addItem(new Item("monitor", "a bulky CRT monitor", 6));
         office.addItem(new Item("ledger", "a heavy leather ledger", 7));
         office.addItem(new Item("stamp", "a brass office stamp", 1));
+
+        int cookieRoomIndex = 1 + random.nextInt(rooms.size() - 1);
+        rooms.get(cookieRoomIndex).addItem(new MagicCookie());
 
         return outside;
     }
@@ -314,6 +345,36 @@ public class Game
     }
 
     /**
+     * 执行 eat 指令：吃掉背包中的魔法饼干并增加负重上限。
+     *
+     * @param command 包含物品名称的 eat 命令，目前仅魔法饼干可以食用
+     * @return 始终返回 {@code false}，游戏继续运行
+     */
+    private boolean eat(Command command)
+    {
+        if (!command.hasSecondWord()) {
+            out.println("Eat what?");
+            return false;
+        }
+        String itemName = command.getSecondWord();
+        if (player.findItem(itemName) == null) {
+            out.println("You are not carrying the " + itemName + ".");
+            return false;
+        }
+        int oldCapacity = player.getCarryingCapacity();
+        if (!player.eat(itemName)) {
+            out.println("You cannot eat the " + itemName + ".");
+            return false;
+        }
+        int gained = player.getCarryingCapacity() - oldCapacity;
+        out.println("You eat the magic cookie. Your carrying capacity increases by "
+                + gained + " kg to " + player.getCarryingCapacity() + " kg.");
+        out.println("Carried weight: " + player.getTotalWeight()
+                + " kg (capacity: " + player.getCarryingCapacity() + " kg).");
+        return false;
+    }
+
+    /**
      * 按详细格式输出一个物品列表；列表为空时输出 {@code none}。
      *
      * @param items 要输出的物品列表
@@ -327,6 +388,26 @@ public class Game
         for (Item item : items) {
             out.println("  " + item.getDisplayText());
         }
+    }
+
+    /**
+     * 返回玩家对象，供同包测试观察位置、背包和负重状态。
+     *
+     * @return 当前游戏会话的玩家
+     */
+    Player getPlayer()
+    {
+        return player;
+    }
+
+    /**
+     * 返回所有房间的只读快照，顺序为起点、报告厅、酒吧、实验室、办公室。
+     *
+     * @return 不可修改的房间列表
+     */
+    List<Room> getRooms()
+    {
+        return List.copyOf(rooms);
     }
 
     /**

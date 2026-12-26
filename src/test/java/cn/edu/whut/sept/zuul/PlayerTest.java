@@ -139,4 +139,54 @@ class PlayerTest
         assertThrows(NullPointerException.class, () -> player.canCarry(null));
         assertThrows(NullPointerException.class, () -> player.addItem(null));
     }
+
+    @Test
+    void eatingMagicCookieRemovesItAndPermanentlyIncreasesCapacity()
+    {
+        Player player = new Player("Explorer", start, 8);
+        MagicCookie cookie = new MagicCookie();
+        assertTrue(player.addItem(cookie));
+        assertEquals(1, player.getTotalWeight());
+
+        assertTrue(player.eat("cookie"));
+
+        assertTrue(player.getInventory().isEmpty());
+        assertNull(player.findItem("cookie"));
+        assertEquals(13, player.getCarryingCapacity());
+        assertEquals(13, player.getRemainingCapacity());
+        assertEquals(0, player.getTotalWeight());
+        assertFalse(player.eat("cookie"), "a cookie can only be eaten once");
+    }
+
+    @Test
+    void ordinaryOrMissingItemsCannotBeEatenAndStateIsUnchanged()
+    {
+        Player player = new Player("Explorer", start, 8);
+        player.addItem(map);
+
+        assertFalse(player.eat("map"));
+        assertFalse(player.eat("dragon"));
+        assertFalse(player.eat(null));
+
+        assertEquals(List.of(map), player.getInventory());
+        assertEquals(8, player.getCarryingCapacity());
+    }
+
+    @Test
+    void cookieCapacityGainAllowsCarryingMoreWeight()
+    {
+        Player player = new Player("Explorer", start, 8);
+        player.addItem(map);
+        player.addItem(monitor);
+        assertTrue(player.addItem(new MagicCookie()));
+        assertEquals(8, player.getTotalWeight());
+        assertFalse(player.addItem(cable));
+
+        assertTrue(player.eat("cookie"));
+        assertTrue(player.addItem(cable));
+
+        assertEquals(13, player.getCarryingCapacity());
+        assertEquals(9, player.getTotalWeight());
+        assertEquals(4, player.getRemainingCapacity());
+    }
 }

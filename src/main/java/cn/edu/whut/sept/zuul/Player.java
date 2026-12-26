@@ -175,6 +175,27 @@ public class Player
     }
 
     /**
+     * 尝试吃掉背包中的魔法饼干。
+     *
+     * <p>只有背包中存在名称匹配的 {@link MagicCookie} 时才会成功。成功后移除该饼干，
+     * 并把饼干的负重加成永久加入玩家的负重上限；普通物品不能被食用且状态不变。</p>
+     *
+     * @param itemName 要食用的物品名称
+     * @return 成功吃掉魔法饼干时返回 {@code true}，否则返回 {@code false}
+     */
+    public boolean eat(String itemName)
+    {
+        Item item = findItem(itemName);
+        if (!(item instanceof MagicCookie)) {
+            return false;
+        }
+        MagicCookie cookie = (MagicCookie) item;
+        inventory.remove(cookie);
+        carryingCapacity += cookie.getCapacityBonus();
+        return true;
+    }
+
+    /**
      * 返回背包中全部物品的只读快照。
      *
      * @return 按拾取顺序排列的不可修改物品列表
